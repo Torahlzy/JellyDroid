@@ -495,7 +495,7 @@ private fun formatSeconds(seconds: Double): String {
 @Preview(widthDp = 320, heightDp = 280, locale = "en")
 @Composable
 private fun SubtitleAdjustPanelPreview() {
-    FindroidTheme(darkTheme = true, dynamicColor = false) {
+    FindroidTheme(darkTheme = true) {
         SubtitleAdjustPanel(
             state = SubtitleAdjustManager.SubtitleAdjustState(textOpacityPercent = 85),
             onScaleStep = {},

@@ -27,7 +27,7 @@
 - 所有 Compose 页面遵循同一模式：`ViewModel` 暴露 `StateFlow<XxxState>` 并提供 `onAction(XxxAction)`，Screen 观察状态并分发动作。详见文末「页面共性约定」。
 - 各页面 Screen 目前均无 KDoc，本文职责由 `@Composable` 参数 + ViewModel 的 State 字段 / 方法归纳得出。
 
-**最后更新：2026-11-22**
+**最后更新：2026-12-07**
 
 ---
 
@@ -337,7 +337,7 @@ else -> WelcomeRoute
 
 ### SettingsScreen — 设置主页
 
-- **职责**：按 `indexes` 展示分组偏好并处理嵌套导航。首页七个入口按「语言」「用户与服务器」「播放器」「下载与网络」「缓存」「界面」「关于」排列，语言置顶便于首次使用切换。界面页仅保留跟随系统 / 浅色 / 深色主题；动态色彩在系统支持时自动启用。下载与网络页管理下载约束、连接超时、「评论」组（开启外网评论、评论使用代理、站点账号登录）、独立的「抓取网址」卡片与独立的「代理」组（本地代理设置；代理是 nfo / 封面 / 头像 / 字幕 / 评论共用的全局设置，不受评论开关禁用），缓存进入专属页面。「抓取网址」入口只作配置入口、不显示网址，说明为「配置抓取图片、nfo、字幕的站点。」；点开后与详情页「更多」菜单共用 `PHONE/presentation/components/ScraperUrlsDialog.kt`，弹窗回填各站点实际生效地址（运行时配置优先，未配置回退打包配置，见 `SETTINGS/domain/ScrapeSiteUrlsProvider.kt` 与 `CORE/scraper/ScraperUrlProviderImpl.kt`），保存走 `SettingsAction.SaveScrapeUrls`；防呆只针对用户本次改动，不误报回填的打包地址。「本地代理设置」弹窗带「测试」按钮（见电影详情页一节）。动作型偏好只有声明了空态文案的账号行才显示「未登录」。文本输入组件位于 `PHONE/presentation/settings/components/`；站点账号登录改由 `PHONE/presentation/settings/components/JavDbAccountDialog.kt` 承载——登录只在站点网页里完成，弹窗仅提供「在网页里登录」入口（跳 `JavDbUnblockRoute(requireLogin = true)`，见「JavDB 过盾页面」）与已登录时的退出登录，不再有账号密码与图形验证码输入。播放器固定记忆手动调节的亮度，不再提供独立开关。
+- **职责**：按 `indexes` 展示分组偏好并处理嵌套导航。首页七个入口按「语言」「用户与服务器」「播放器」「下载与网络」「缓存」「界面」「关于」排列，语言置顶便于首次使用切换。界面页可选跟随系统 / 浅色 / 深色，配色统一使用 Material 3 默认的浅色或深色色板。下载与网络页管理下载约束、连接超时、「评论」组（开启外网评论、评论使用代理、站点账号登录）、独立的「抓取网址」卡片与独立的「代理」组（本地代理设置；代理是 nfo / 封面 / 头像 / 字幕 / 评论共用的全局设置，不受评论开关禁用），缓存进入专属页面。「抓取网址」入口只作配置入口、不显示网址，说明为「配置抓取图片、nfo、字幕的站点。」；点开后与详情页「更多」菜单共用 `PHONE/presentation/components/ScraperUrlsDialog.kt`，弹窗回填各站点实际生效地址（运行时配置优先，未配置回退打包配置，见 `SETTINGS/domain/ScrapeSiteUrlsProvider.kt` 与 `CORE/scraper/ScraperUrlProviderImpl.kt`），保存走 `SettingsAction.SaveScrapeUrls`；防呆只针对用户本次改动，不误报回填的打包地址。「本地代理设置」弹窗带「测试」按钮（见电影详情页一节）。动作型偏好只有声明了空态文案的账号行才显示「未登录」。文本输入组件位于 `PHONE/presentation/settings/components/`；站点账号登录改由 `PHONE/presentation/settings/components/JavDbAccountDialog.kt` 承载——登录只在站点网页里完成，弹窗仅提供「在网页里登录」入口（跳 `JavDbUnblockRoute(requireLogin = true)`，见「JavDB 过盾页面」）与已登录时的退出登录，不再有账号密码与图形验证码输入。播放器固定记忆手动调节的亮度，不再提供独立开关。
 - **路由**：`SettingsRoute(indexes: IntArray)`，定义并注册于 `PHONE/NavigationRoot.kt`。
 - **Screen**：`PHONE/presentation/settings/SettingsScreen.kt`。
 - **ViewModel / State / Action / Event**：`SETTINGS/presentation/settings/SettingsViewModel.kt`、`SETTINGS/presentation/settings/SettingsState.kt`、`SETTINGS/presentation/settings/SettingsAction.kt`、`SETTINGS/presentation/settings/SettingsEvent.kt`。

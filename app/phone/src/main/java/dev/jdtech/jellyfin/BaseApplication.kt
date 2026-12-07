@@ -22,7 +22,6 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
-import com.google.android.material.color.DynamicColors
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.logging.AppLog
 import dev.jdtech.jellyfin.logging.TorahDebugTree
@@ -78,7 +77,6 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             AppCompatDelegate.setDefaultNightMode(mode)
         }
 
-        DynamicColors.applyToActivitiesIfAvailable(this)
         registerActivityLifecycleCallbacks(recentsPrivacyLifecycleCallbacks)
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
