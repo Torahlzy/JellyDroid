@@ -215,18 +215,18 @@ class JellyfinRepositoryOfflineImpl(
                     .getShowsByServerId(appPreferences.getValue(appPreferences.currentServer)!!)
                     .filter { if (seriesId != null) it.id == seriesId else true }
             for (show in shows) {
-                val episodes =
-                    database.getEpisodesByShowId(show.id).map {
-                        it.toFindroidEpisode(database, jellyfinApi.userId!!)
-                    }
-                val indexOfLastPlayed = episodes.indexOfLast { it.played }
-                if (indexOfLastPlayed == -1) {
-                    result.add(episodes.first())
-                } else {
-                    episodes.getOrNull(indexOfLastPlayed + 1)?.let { result.add(it) }
-                }
+                val episodes = database.getEpisodesByShowId(show.id)
+                if (episodes.isEmpty()) continue
+
+                val userId = getUserId()
+                // 先确定候选，再读取媒体源和 Trickplay，避免为整部剧构造播放数据。
+                val playedIds = database.getPlayedEpisodeIds(show.id, userId).toHashSet()
+                val indexOfLastPlayed = episodes.indexOfLast { it.id in playedIds }
+                val nextEpisode = episodes.getOrNull(indexOfLastPlayed + 1) ?: continue
+                val item = nextEpisode.toFindroidEpisode(database, userId)
+                if (item.playbackPositionTicks == 0L) result.add(item)
             }
-            result.filter { it.playbackPositionTicks == 0L }
+            result
         }
     }
 

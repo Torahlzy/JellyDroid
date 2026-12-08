@@ -183,6 +183,14 @@ interface ServerDatabaseDao {
     )
     suspend fun getEpisodesByShowId(seriesId: UUID): List<FindroidEpisodeDto>
 
+    @Query(
+        """
+        SELECT userdata.itemId FROM userdata JOIN episodes ON episodes.id = userdata.itemId
+        WHERE userdata.userId = :userId AND userdata.played = 1 AND episodes.seriesId = :seriesId
+        """
+    )
+    suspend fun getPlayedEpisodeIds(seriesId: UUID, userId: UUID): List<UUID>
+
     @Query("SELECT * FROM episodes WHERE seasonId = :seasonId ORDER BY indexNumber ASC")
     suspend fun getEpisodesBySeasonId(seasonId: UUID): List<FindroidEpisodeDto>
 
