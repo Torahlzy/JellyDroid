@@ -39,10 +39,16 @@ import dev.jdtech.jellyfin.models.FindroidBoxSet
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
+import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.heroSharedBounds
+import dev.jdtech.jellyfin.utils.formatWithTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+private val shortDateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -62,6 +68,7 @@ fun ItemCard(
     isWidthAdaptive: Boolean = false,
     // 共享元素来源 key；同一电影在首页多个分区出现时必须由调用方传入不同值
     heroKey: String? = null,
+    sortBy: SortBy? = null,
     modifier: Modifier = Modifier,
 ) {
     val width =
@@ -162,8 +169,37 @@ fun ItemCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (item is FindroidMovie && sortBy != null) {
+            MovieSortDetail(movie = item, sortBy = sortBy)
+        }
         Spacer(Modifier.height(2.dp))
     }
+}
+
+@Composable
+private fun MovieSortDetail(movie: FindroidMovie, sortBy: SortBy) {
+    val (label, value) =
+        when (sortBy) {
+            SortBy.NAME, SortBy.RANDOM, SortBy.SERIES_DATE_PLAYED -> return
+            SortBy.IMDB_RATING ->
+                R.string.sort_by_options_1 to movie.communityRating?.let { "%.1f".format(it) }
+            SortBy.PARENTAL_RATING ->
+                R.string.sort_by_options_2 to movie.officialRating?.takeIf { it.isNotBlank() }
+            SortBy.DATE_ADDED -> R.string.sort_by_options_3 to movie.dateCreated?.formatWithTime()
+            SortBy.DATE_PLAYED -> R.string.sort_by_options_4 to movie.lastPlayedDate?.formatWithTime()
+            SortBy.RELEASE_DATE ->
+                R.string.sort_by_options_5 to movie.premiereDate?.format(shortDateFormatter)
+        }
+    Text(
+        text =
+            stringResource(
+                R.string.movie_sort_detail,
+                stringResource(label),
+                value ?: stringResource(R.string.movie_sort_value_unavailable),
+            ),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** 下载页专属：条目右上角「保存到下载文件夹」图标，比普通角标稍大且可点击。 */
@@ -194,7 +230,14 @@ private fun ItemCardPreviewMovie() {
 @Preview(showBackground = true)
 @Composable
 private fun ItemCardPreviewMovieVertical() {
-    FindroidTheme { ItemCard(item = dummyMovie, direction = Direction.VERTICAL, onClick = {}) }
+    FindroidTheme {
+        ItemCard(
+            item = dummyMovie,
+            direction = Direction.VERTICAL,
+            onClick = {},
+            sortBy = SortBy.DATE_ADDED,
+        )
+    }
 }
 
 @Preview(showBackground = true)

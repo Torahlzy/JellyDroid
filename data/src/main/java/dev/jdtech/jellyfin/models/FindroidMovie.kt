@@ -32,6 +32,7 @@ data class FindroidMovie(
     val trailer: String?,
     // 服务器条目的 DateCreated（文件入库时间）；离线库的 FindroidMovieDto 没存该字段，离线构造时用 null 兜底
     val dateCreated: LocalDateTime? = null,
+    val lastPlayedDate: LocalDateTime? = null,
     override val unplayedItemCount: Int? = null,
     override val images: FindroidImages,
     override val chapters: List<FindroidChapter>,
@@ -70,6 +71,7 @@ suspend fun BaseItemDto.toFindroidMovie(
         endDate = endDate,
         trailer = remoteTrailers?.getOrNull(0)?.url,
         dateCreated = dateCreated,
+        lastPlayedDate = userData?.lastPlayedDate,
         images = toFindroidImages(jellyfinRepository),
         chapters = toFindroidChapters(),
         trickplayInfo =

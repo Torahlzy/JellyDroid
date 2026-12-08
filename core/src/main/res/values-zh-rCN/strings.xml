@@ -55,6 +55,8 @@
     <string name="sort_by_options_4">播放日期</string>
     <string name="sort_by_options_5">发行日期</string>
     <string name="sort_by_options_6">随机</string>
+    <string name="movie_sort_detail">%1$s：%2$s</string>
+    <string name="movie_sort_value_unavailable">暂无</string>
     <string name="cover_mode_options_0">竖图</string>
     <string name="cover_mode_options_1">横图</string>
     <string name="descending">降序</string>

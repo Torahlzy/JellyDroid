@@ -275,6 +275,7 @@ class JellyfinRepositoryImpl(
                     parentId = parentId,
                     includeItemTypes = includeTypes,
                     recursive = recursive,
+                    fields = if (sortBy == SortBy.DATE_ADDED) listOf(ItemFields.DATE_CREATED) else null,
                     sortBy = listOf(ItemSortBy.fromName(sortBy.sortString)),
                     sortOrder = listOf(ItemSortOrder.fromName(sortOrder.sortString)),
                     startIndex = startIndex,
@@ -491,6 +492,7 @@ class JellyfinRepositoryImpl(
                     includeItemTypes =
                         listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE),
                     recursive = true,
+                    fields = if (sortBy == SortBy.DATE_ADDED) listOf(ItemFields.DATE_CREATED) else null,
                     sortBy = listOf(ItemSortBy.fromName(sortBy.sortString)),
                     sortOrder = listOf(ItemSortOrder.fromName(sortOrder.sortString)),
                 )

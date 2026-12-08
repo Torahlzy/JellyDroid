@@ -112,6 +112,7 @@ fun CollectionScreenLayout(
             innerPadding = innerPadding,
             onAction = onAction,
             coverMode = state.coverMode,
+            sortBy = state.sortBy,
         )
     }
 

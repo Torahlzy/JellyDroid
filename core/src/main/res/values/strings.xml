@@ -71,6 +71,8 @@
     <string name="sort_by_options_4">Date Played</string>
     <string name="sort_by_options_5">Release Date</string>
     <string name="sort_by_options_6">Random</string>
+    <string name="movie_sort_detail">%1$s: %2$s</string>
+    <string name="movie_sort_value_unavailable">Unavailable</string>
     <string name="cover_mode_options_0">Portrait</string>
     <string name="cover_mode_options_1">Landscape</string>
     <string name="ascending">Ascending</string>

@@ -27,7 +27,7 @@
 - 所有 Compose 页面遵循同一模式：`ViewModel` 暴露 `StateFlow<XxxState>` 并提供 `onAction(XxxAction)`，Screen 观察状态并分发动作。详见文末「页面共性约定」。
 - 各页面 Screen 目前均无 KDoc，本文职责由 `@Composable` 参数 + ViewModel 的 State 字段 / 方法归纳得出。
 
-**最后更新：2026-12-07**
+**最后更新：2026-12-08**
 
 ---
 
@@ -163,7 +163,7 @@ else -> WelcomeRoute
 - **State 字段**：`libraries`、`isLoading`、`error`。
 - **主要方法 / Action**：`loadData()`；`OnItemClick`、`OnFavoritesClick`、`OnDownloadsClick`、`OnRetryClick`。
 - **入口**：底部「媒体」标签（离线模式不显示）。
-- **浏览入口**：网格末尾追加 `PHONE/presentation/film/components/MediaBrowseSection.kt`——按 nfo 已入库的维度（类别 / 标签 / 分级 / 年份 / 演员 / 导演 / 编剧 / 制片公司，枚举为 `data/src/main/java/dev/jdtech/jellyfin/models/MetadataFacet.kt`）列出入口，固定每行两个、随列表一起滚动，点击进入 `MetadataBrowseRoute`。
+- **浏览入口**：网格末尾追加 `PHONE/presentation/film/components/MediaBrowseSection.kt`，按类别 / 标签 / 年份 / 演员 / 导演 / 编剧 / 制片公司 / 分级的顺序列出入口（维度枚举为 `data/src/main/java/dev/jdtech/jellyfin/models/MetadataFacet.kt`），固定每行两个、随列表一起滚动，点击进入 `MetadataBrowseRoute`。
 
 ### DownloadsScreen — 下载
 
@@ -190,6 +190,7 @@ else -> WelcomeRoute
 - **封面显示模式**：偏好存 `AppPreferences.libraryCoverMode`（`pref_library_cover_mode`）。横图走 `Direction.HORIZONTAL`，优先取 `backdrop`（电影 / 剧集 / 合集 / 媒体库；分集取 16:9 剧照 `primary`），宽高比沿用首页 `BANNER_ASPECT_RATIO`，列数按可用宽度自适应（窄屏一列、宽屏两列）；竖图走 `Direction.VERTICAL` 取 `primary`、多列网格；某类图片缺失时由 `ItemPoster` 用另一类临时补位。
 - **合集列表封面**：合集（`FindroidBoxSet`）在服务器上没有图片，由 `JellyfinRepositoryImpl` 的私有方法 `getBoxSetCoverImages()` 取合集内条目的图片兜底（并行但限并发、按服务器地址 + 合集 id 在进程内缓存，`getItems()` 内调用，单次试探失败不影响列表加载）；该方法不进 `JellyfinRepository` 接口（离线模式没有合集数据）。合集卡片（`ItemCard`，条目为 `FindroidBoxSet`）封面右上角叠加 `BoxSetBadge`（复用 `ic_collection`）与普通影片区分。
 - **随机排序**：排序菜单的「随机」由 `data/src/main/java/dev/jdtech/jellyfin/repository/ItemsPagingSource.kt` 在客户端实现——服务端随机排序一次取回一批（上限 `RANDOM_SNAPSHOT_SIZE = 500`）后本地打乱，作为本次会话的固定顺序、之后只做本地切片，避免偏移分页被服务端重新洗牌导致重复与遗漏。可选排序项由 `SortBy.selectableValues` 提供（`data/src/main/java/dev/jdtech/jellyfin/models/SortBy.kt`），排除仅供内部使用的 `SERIES_DATE_PLAYED`；随机排序下 `SortByDialog` 禁用排序顺序按钮。
+- **电影排序提示**：`PHONE/presentation/film/components/ItemCard.kt` 在电影条目底部（标题下方）显示当前排序字段的名称和值，覆盖加入日期、最后播放日期、发行日期、IMDb 评分和家长分级。标题、随机排序省略提示，字段无值时显示「暂无」。媒体库、收藏、合集与元数据筛选结果均传入当前排序。
 - **入口**：首页媒体库卡片；点击 `FindroidCollection` / `FindroidFolder` 条目（`PHONE/NavigationRoot.kt`）。
 
 ### CollectionScreen — 合集详情
@@ -201,6 +202,7 @@ else -> WelcomeRoute
 - **State 字段**：`sections`、`sortBy`、`sortOrder`、`coverMode`、`isLoading`、`error`。
 - **主要方法 / Action**：`loadItems(parentId)`（`repository.getItems(parentId, sortBy, sortOrder)`）、`onAction()`；`OnItemClick`、`OnItemDetails`、`OnBackClick`、`ChangeSorting`（更新 State、写入共享偏好并重新取数，失败回滚）、`ChangeCoverMode`（更新 State 并写入共享偏好，不重新取数）。
 - **封面显示模式**：首次进入读取共享偏好，因此默认外观与媒体库电影列表一致——横图模式走 `Direction.HORIZONTAL` + `BANNER_ASPECT_RATIO`、列宽按可用宽度自适应，竖图模式保留分集 16:9 剧照、其余条目用竖图。
+- **电影排序提示**：`CollectionGrid` 将当前排序传给 `ItemCard`，展示规则与媒体库详情一致。
 - **入口**：点击 `FindroidBoxSet` 条目（`PHONE/NavigationRoot.kt`）。
 
 ### FavoritesScreen — 收藏
@@ -213,6 +215,7 @@ else -> WelcomeRoute
 - **State 字段**：`sections`、`sortBy`、`sortOrder`、`coverMode`、`isLoading`、`error`。
 - **主要方法 / Action**：`loadItems()`（`repository.getFavoriteItems(sortBy, sortOrder)`，排序由服务端完成）、`onAction()`；`OnItemClick`、`OnBackClick`（导航由界面处理）、`ChangeSorting`（更新 State、写入共享偏好并重新取数）、`ChangeCoverMode`（更新 State 并写入共享偏好，不重新取数）。
 - **封面显示模式**：横图模式（`CollectionGrid.coverMode`）所有条目走 `Direction.HORIZONTAL` + `BANNER_ASPECT_RATIO`、列宽按可用宽度自适应；竖图模式保留分集原有的 16:9 剧照形态，其余条目用竖图。
+- **电影排序提示**：复用合集详情页的卡片展示逻辑。
 - **入口**：媒体库页的「收藏」入口（`PHONE/NavigationRoot.kt`）。
 
 ### MovieScreen — 电影详情
@@ -315,6 +318,7 @@ else -> WelcomeRoute
 - **ViewModel / State / Action**：`FILM/presentation/itemfilter/ItemFilterViewModel.kt`、`FILM/presentation/itemfilter/ItemFilterState.kt`、`FILM/presentation/itemfilter/ItemFilterAction.kt`。
 - **State 字段**：`items`（PagingData Flow）、`facet`、`sortBy`、`sortOrder`、`coverMode`、`error`；列表的加载中 / 出错状态由分页流的 `loadState` 承载（界面渲染同一套）。
 - **主要方法 / Action**：`loadItems(facet, key)`、`onAction()`；`OnItemClick`、`OnBackClick`、`ChangeSorting`、`ChangeCoverMode`。
+- **电影排序提示**：将当前排序传给 `ItemCard`，展示规则与媒体库详情一致。
 - **筛选参数**：类别、制片公司、人物按实体 id 过滤，标签、分级、年份按文本值过滤；类别额外兼容按名称过滤（从电影详情页点击类型跳过来时 key 是名称而不是 id，`ItemFilterViewModel.toFilterArgs` 里 key 不是合法 UUID 时退回按名称过滤，对应 `getItems` / `getItemsPaging` 的 `genres` 参数）；范围固定为 `MOVIE` + `SERIES`、递归、全库。
 - **入口**：三个浏览列表页与人物列表页点击具体值 / 某人；电影 / 剧集 / 分集详情页点击演员（`PHONE/NavigationRoot.kt` 中 `navigateToPerson` 的处理）；电影详情页点击类型 / 标签（`PHONE/NavigationRoot.kt` 中 `navigateToMetadataFacet` 的处理）。
 

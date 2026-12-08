@@ -170,6 +170,7 @@ private fun LibraryScreenLayout(
                             aspectRatio =
                                 if (direction == Direction.HORIZONTAL) BANNER_ASPECT_RATIO else null,
                             isWidthAdaptive = direction == Direction.HORIZONTAL,
+                            sortBy = state.sortBy,
                         )
                     }
                 }

@@ -43,12 +43,14 @@
     <string name="image_description_backdrop">%1$s 背景</string>
     <string name="sort_by_options_0">標題</string>
     <string name="sort_by_options_1">IMDB 評分</string>
-    <string name="sort_by_options_2">Parental 評分</string>
+    <string name="sort_by_options_2">家長分級</string>
     <string name="sort_by_options_3">添加日期</string>
     <string name="file_added_at">新增時間：%1$s</string>
     <string name="sort_by_options_4">播放日期</string>
     <string name="sort_by_options_5">發行日期</string>
     <string name="sort_by_options_6">隨機</string>
+    <string name="movie_sort_detail">%1$s：%2$s</string>
+    <string name="movie_sort_value_unavailable">暫無</string>
     <string name="cover_mode_options_0">直圖</string>
     <string name="cover_mode_options_1">橫圖</string>
     <string name="ascending">升序</string>

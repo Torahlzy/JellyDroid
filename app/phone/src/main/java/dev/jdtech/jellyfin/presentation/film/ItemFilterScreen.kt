@@ -203,6 +203,7 @@ private fun ItemFilterScreenLayout(
                                                 null
                                             },
                                         isWidthAdaptive = direction == Direction.HORIZONTAL,
+                                        sortBy = state.sortBy,
                                     )
                                 }
                             }

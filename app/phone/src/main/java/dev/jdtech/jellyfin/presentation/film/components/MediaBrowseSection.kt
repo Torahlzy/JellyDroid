@@ -43,12 +43,12 @@ private val browseEntries =
     listOf(
         BrowseEntry(MetadataFacet.GENRE, CoreR.drawable.ic_genre),
         BrowseEntry(MetadataFacet.TAG, CoreR.drawable.ic_tag),
-        BrowseEntry(MetadataFacet.OFFICIAL_RATING, CoreR.drawable.ic_rating),
         BrowseEntry(MetadataFacet.YEAR, CoreR.drawable.ic_calendar),
         BrowseEntry(MetadataFacet.ACTOR, CoreR.drawable.ic_user),
         BrowseEntry(MetadataFacet.DIRECTOR, CoreR.drawable.ic_user),
         BrowseEntry(MetadataFacet.WRITER, CoreR.drawable.ic_user),
         BrowseEntry(MetadataFacet.STUDIO, CoreR.drawable.ic_studio),
+        BrowseEntry(MetadataFacet.OFFICIAL_RATING, CoreR.drawable.ic_rating),
     )
 
 /**
