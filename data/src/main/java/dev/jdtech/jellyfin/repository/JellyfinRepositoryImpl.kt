@@ -300,19 +300,28 @@ class JellyfinRepositoryImpl(
      * 只对确实缺图的合集发起单独试探，多个合集并行但受 [boxSetCoverSemaphore] 限流；已有结果的合集走
      * [boxSetCoverCache]，翻页时不会重复请求。
      */
-    private suspend fun List<FindroidItem>.fillBoxSetCovers(): List<FindroidItem> =
-        coroutineScope {
+    private suspend fun List<FindroidItem>.fillBoxSetCovers(): List<FindroidItem> {
+        val boxSetIds =
+            asSequence()
+                .filterIsInstance<FindroidBoxSet>()
+                .filterNot { it.images.hasCover }
+                .map { it.id }
+                .distinct()
+                .toList()
+        if (boxSetIds.isEmpty()) return this
+
+        return coroutineScope {
+            val covers =
+                boxSetIds.map { id -> async { id to getBoxSetCoverSafely(id) } }.awaitAll().toMap()
             map { item ->
-                    async {
-                        if (item is FindroidBoxSet && !item.images.hasCover) {
-                            item.copy(images = getBoxSetCoverSafely(item.id) ?: item.images)
-                        } else {
-                            item
-                        }
-                    }
+                if (item is FindroidBoxSet && !item.images.hasCover) {
+                    covers[item.id]?.let { item.copy(images = it) } ?: item
+                } else {
+                    item
                 }
-                .awaitAll()
+            }
         }
+    }
 
     /**
      * 试探合集封面，失败时返回 null。
