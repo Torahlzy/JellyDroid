@@ -231,6 +231,24 @@ interface ServerDatabaseDao {
 
     @Query("DELETE FROM userdata WHERE itemId = :itemId") suspend fun deleteUserData(itemId: UUID)
 
+    @Query(
+        """
+        SELECT userdata.itemId FROM userdata JOIN movies ON movies.id = userdata.itemId
+        WHERE userdata.userId = :userId AND userdata.toBeSynced = 1 AND movies.serverId = :serverId
+        ORDER BY movies.name ASC
+        """
+    )
+    suspend fun getPendingMovieIds(serverId: String, userId: UUID): List<UUID>
+
+    @Query(
+        """
+        SELECT userdata.itemId FROM userdata JOIN episodes ON episodes.id = userdata.itemId
+        WHERE userdata.userId = :userId AND userdata.toBeSynced = 1 AND episodes.serverId = :serverId
+        ORDER BY episodes.seriesName ASC, episodes.parentIndexNumber ASC, episodes.indexNumber ASC
+        """
+    )
+    suspend fun getPendingEpisodeIds(serverId: String, userId: UUID): List<UUID>
+
     @Query("SELECT * FROM userdata WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1")
     suspend fun getUserDataToBeSynced(userId: UUID, itemId: UUID): FindroidUserDataDto?
 

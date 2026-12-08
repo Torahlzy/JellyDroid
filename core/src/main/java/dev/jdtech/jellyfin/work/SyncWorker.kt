@@ -4,22 +4,20 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.logging.AppLog
-import kotlinx.coroutines.CancellationException
-import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.toFindroidEpisode
-import dev.jdtech.jellyfin.models.toFindroidMovie
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
-import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import androidx.work.workDataOf
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
 @HiltWorker
 class SyncWorker
@@ -69,17 +67,11 @@ constructor(
                     api.update(baseUrl = serverAddress.address, accessToken = user.accessToken)
                     userId = user.id
                 }
-                val movies =
-                    database.getMoviesByServerId(server.id).map {
-                        it.toFindroidMovie(database, user.id)
-                    }
-                val episodes =
-                    database.getEpisodesByServerId(server.id).map {
-                        it.toFindroidEpisode(database, user.id)
-                    }
+                val movieIds = database.getPendingMovieIds(server.id, user.id)
+                if (!syncUserData(jellyfinApi, user, movieIds)) allSynced = false
 
-                if (!syncUserData(jellyfinApi, user, movies)) allSynced = false
-                if (!syncUserData(jellyfinApi, user, episodes)) allSynced = false
+                val episodeIds = database.getPendingEpisodeIds(server.id, user.id)
+                if (!syncUserData(jellyfinApi, user, episodeIds)) allSynced = false
             }
         }
 
@@ -93,15 +85,16 @@ constructor(
     private suspend fun syncUserData(
         jellyfinApi: JellyfinApi,
         user: User,
-        items: List<FindroidItem>,
+        itemIds: List<UUID>,
     ): Boolean {
         var allSynced = true
-        for (item in items) {
-            val userData = database.getUserDataToBeSynced(user.id, item.id) ?: continue
+        for (itemId in itemIds) {
+            // 前序上传期间进度可能变化，发送前重新读取，确认时仍比对已发送的值。
+            val userData = database.getUserDataToBeSynced(user.id, itemId) ?: continue
 
             try {
                 jellyfinApi.itemsApi.updateItemUserData(
-                    itemId = item.id,
+                    itemId = itemId,
                     userId = user.id,
                     data =
                         UpdateUserItemDataDto(
@@ -113,7 +106,7 @@ constructor(
 
                 database.acknowledgeUserData(
                     user.id,
-                    item.id,
+                    itemId,
                     userData.playbackPositionTicks,
                     userData.favorite,
                     userData.played,
@@ -131,7 +124,7 @@ constructor(
                 }
             } catch (e: Exception) {
                 allSynced = false
-                AppLog.w("同步条目 %s 失败，错误类型：%s", item.id, e.javaClass.simpleName)
+                AppLog.w("同步条目 %s 失败，错误类型：%s", itemId, e.javaClass.simpleName)
             }
         }
         return allSynced
