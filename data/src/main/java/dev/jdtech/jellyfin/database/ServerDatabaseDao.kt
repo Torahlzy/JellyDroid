@@ -94,6 +94,16 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM sources WHERE itemId = :itemId")
     suspend fun getSources(itemId: UUID): List<FindroidSourceDto>
 
+    @Query(
+        """
+        SELECT * FROM sources WHERE itemId = :itemId AND (
+            EXISTS (SELECT 1 FROM movies WHERE id = :itemId AND serverId = :serverId)
+            OR EXISTS (SELECT 1 FROM episodes WHERE id = :itemId AND serverId = :serverId)
+        )
+        """
+    )
+    suspend fun getSourcesForExport(itemId: UUID, serverId: String): List<FindroidSourceDto>
+
     @Query("SELECT * FROM sources WHERE downloadTaskId = :downloadTaskId")
     suspend fun getSourceByTaskId(downloadTaskId: String): FindroidSourceDto?
 

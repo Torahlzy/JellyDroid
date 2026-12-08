@@ -121,7 +121,7 @@ constructor(
             // 确认后立即关闭弹窗，复制在后台进行，进度显示在下载页顶部
             _state.emit(_state.value.copy(exportConfirmItem = null, operationError = null))
             try {
-                val sources = exporter.getItems().filter { it.itemId == item.id }
+                val sources = exporter.getItems(item)
                 if (sources.isEmpty()) {
                     // 数据库或文件缺失时给用户明确反馈，而不是静默失败
                     _state.emit(

@@ -8,12 +8,13 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.models.FindroidEpisode
+import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.work.DownloadExportWorker
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,33 +30,31 @@ class DownloadExporterImpl(
 ) : DownloadExporter {
     private val enqueueMutex = Mutex()
 
-    override suspend fun getItems(): List<DownloadExportItem> =
+    override suspend fun getItems(item: FindroidItem): List<DownloadExportItem> =
         withContext(Dispatchers.IO) {
             val serverId =
                 appPreferences.getValue(appPreferences.currentServer)
                     ?: return@withContext emptyList()
-            buildList {
-                for (movie in database.getMoviesByServerId(serverId)) {
-                    addAll(getSources(movie.id, movie.name))
+            val title =
+                if (item is FindroidEpisode) {
+                    val season = item.parentIndexNumber.toString().padStart(2, '0')
+                    val number = item.indexNumber.toString().padStart(2, '0')
+                    "${item.seriesName} · S${season}E${number} · ${item.name}"
+                } else {
+                    item.name
                 }
-                for (episode in database.getEpisodesByServerId(serverId)) {
-                    val season = episode.parentIndexNumber.toString().padStart(2, '0')
-                    val number = episode.indexNumber.toString().padStart(2, '0')
-                    val title = "${episode.seriesName} · S${season}E${number} · ${episode.name}"
-                    addAll(getSources(episode.id, title))
-                }
-            }
-        }
 
-    private suspend fun getSources(itemId: UUID, title: String): List<DownloadExportItem> =
-        database.getSources(itemId).mapNotNull { source ->
-            // 仅使用已完成记录，不能把 .download 临时文件或分片当成完整视频。
-            if (source.type != FindroidSourceType.LOCAL || source.downloadTaskId != null) {
-                return@mapNotNull null
+            database.getSourcesForExport(item.id, serverId).mapNotNull { source ->
+                // 仅使用已完成记录，不能把 .download 临时文件或分片当成完整视频。
+                if (source.type != FindroidSourceType.LOCAL || source.downloadTaskId != null) {
+                    return@mapNotNull null
+                }
+                val file = File(source.path)
+                if (!file.isFile) return@mapNotNull null
+                val size = file.length()
+                if (size <= 0L) return@mapNotNull null
+                DownloadExportItem(item.id, source.id, title, file.name, size)
             }
-            val file = File(source.path)
-            if (!file.isFile || file.length() <= 0L) return@mapNotNull null
-            DownloadExportItem(itemId, source.id, title, file.name, file.length())
         }
 
     override suspend fun export(items: List<DownloadExportItem>) =
