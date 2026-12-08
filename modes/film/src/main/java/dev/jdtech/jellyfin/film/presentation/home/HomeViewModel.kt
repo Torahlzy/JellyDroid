@@ -9,20 +9,28 @@ import dev.jdtech.jellyfin.logging.AppLog
 import dev.jdtech.jellyfin.models.CollectionType
 import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
+import dev.jdtech.jellyfin.models.Server
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.toView
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 拉取服务器信息校正名称的超时时间，服务器不可达时不至于长期占用协程 */
 private const val SERVER_NAME_SYNC_TIMEOUT_MS = 5_000L
+private const val LATEST_MEDIA_CONCURRENCY = 3
 
 @HiltViewModel
 class HomeViewModel
@@ -34,6 +42,8 @@ constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
+    private var loadDataJob: Job? = null
+    private var shouldRefreshSuggestions = false
 
     private val uuidSuggestions = UUID.fromString("31e47044-9b79-4bb0-99d0-0e477ed65420")
     private val uuidPlaybackHistory =
@@ -43,6 +53,7 @@ constructor(
 
     private val uiTextPlaybackHistory = UiText.StringResource(FilmR.string.playback_history)
     private val uiTextNextUp = UiText.StringResource(FilmR.string.next_up)
+    private val latestMediaSemaphore = Semaphore(LATEST_MEDIA_CONCURRENCY)
 
     // 本地的服务器名称只在添加服务器时写入一次，服务端改名后不会同步。
     // 按服务器记录：每台服务器每次进入首页最多校正一次，会话内切换服务器后新服务器也要校正，
@@ -56,19 +67,27 @@ constructor(
      */
     fun loadData(refreshSuggestions: Boolean = false) {
         AppLog.i("Loading data")
-        viewModelScope.launch(Dispatchers.Default) {
+        // 普通返回可能替换尚未拉完 banner 的手动刷新，保留这次更新请求。
+        shouldRefreshSuggestions = shouldRefreshSuggestions || refreshSuggestions
+        loadDataJob?.cancel()
+        loadDataJob = viewModelScope.launch {
             _state.emit(_state.value.copy(isLoading = true, error = null))
             try {
-                appPreferences.getValue(appPreferences.currentServer)?.let { serverId ->
-                    loadServerName(serverId)
+                val serverId = appPreferences.getValue(appPreferences.currentServer)
+                val server = serverId?.let { database.getServer(it) }
+                if (server != null) {
+                    _state.emit(_state.value.copy(server = server))
                     // 校正名称要联网，单独起协程，服务器不可达时不拖住其它分区的加载
-                    launch { syncServerName(serverId) }
+                    launch { syncServerName(server) }
                 }
 
-                loadSuggestions(refreshSuggestions)
+                loadSuggestions(shouldRefreshSuggestions)
+                shouldRefreshSuggestions = false
                 loadPlaybackHistory()
                 loadNextUpItems()
                 loadViews()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // 各分区的异常都在这里统一收敛，不打日志就无法定位是哪一步失败的
                 AppLog.e(e, "加载首页数据失败")
@@ -78,56 +97,51 @@ constructor(
         }
     }
 
-    private suspend fun loadServerName(serverId: String) {
-        val server = database.getServer(serverId)
-        if (server != null) {
-            _state.emit(_state.value.copy(server = server))
-        }
-    }
-
     /**
      * 用服务器返回的系统信息校正本地记录的服务器名称。
      *
      * 服务端改名后本地数据库不会更新（名称只在添加服务器时写入一次），这里补上同步。
      * 任何失败都只保留旧名称，不影响首页其它数据的展示。
      */
-    private suspend fun syncServerName(serverId: String) {
+    private suspend fun syncServerName(server: Server) {
+        val serverId = server.id
         // 离线模式没有网络，只能沿用本地名称
         if (syncedServerNameFor == serverId || appPreferences.getValue(appPreferences.offlineMode)) return
-        syncedServerNameFor = serverId
 
-        val server = database.getServer(serverId) ?: return
-        var fetchFailure: Throwable? = null
         val systemInfo =
-            withTimeoutOrNull(SERVER_NAME_SYNC_TIMEOUT_MS) {
-                runCatching { repository.getPublicSystemInfo() }
-                    .onFailure { fetchFailure = it }
-                    .getOrNull()
+            try {
+                withTimeoutOrNull(SERVER_NAME_SYNC_TIMEOUT_MS) { repository.getPublicSystemInfo() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(e, "获取服务器系统信息失败，沿用本地名称")
+                return
             }
         if (systemInfo == null) {
-            // 超时不会抛异常、只有请求本身失败才带异常，两种情况都留一条线索
-            val failure = fetchFailure
-            if (failure != null) {
-                AppLog.w(failure, "获取服务器系统信息失败，沿用本地名称")
-            } else {
-                AppLog.w("获取服务器系统信息超时，沿用本地名称")
-            }
-            // 这次没拿到，下次进入首页再试
-            syncedServerNameFor = null
+            AppLog.w("获取服务器系统信息超时，沿用本地名称")
             return
         }
 
         val serverName = systemInfo.serverName?.takeIf { it.isNotBlank() } ?: return
-        if (serverName == server.name) return
+        if (serverName == server.name) {
+            syncedServerNameFor = serverId
+            return
+        }
 
         AppLog.i("服务器名称已变更，同步本地记录：%s -> %s", server.name, serverName)
-        val renamedServer = server.copy(name = serverName)
-        runCatching { database.updateServer(renamedServer) }
-            .onFailure { AppLog.w(it, "更新本地服务器名称失败") }
+        try {
+            database.updateServerName(serverId, serverName)
+            syncedServerNameFor = serverId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(e, "更新本地服务器名称失败")
+        }
 
         // 期间可能已切换服务器，只在仍停留在同一台服务器上时刷新界面
-        if (_state.value.server?.id == serverId) {
-            _state.emit(_state.value.copy(server = renamedServer))
+        val currentServer = _state.value.server
+        if (currentServer?.id == serverId) {
+            _state.emit(_state.value.copy(server = currentServer.copy(name = serverName)))
         }
     }
 
@@ -183,17 +197,23 @@ constructor(
 
     private suspend fun loadViews() {
         AppLog.i("Loading views")
+        val views =
+            repository.getUserViews().filter { view ->
+                CollectionType.fromString(view.collectionType?.serialName) in CollectionType.supported
+            }
         val items =
-            repository
-                    .getUserViews()
-                    .filter { view ->
-                        CollectionType.fromString(view.collectionType?.serialName) in
-                            CollectionType.supported
+            coroutineScope {
+                views
+                    .map { view ->
+                        async {
+                            val latest =
+                                latestMediaSemaphore.withPermit { repository.getLatestMedia(view.id) }
+                            if (latest.isEmpty()) null else HomeItem.ViewItem(view.toView(latest))
+                        }
                     }
-                    .map { view -> view to repository.getLatestMedia(view.id) }
-                    .filter { (_, latest) -> latest.isNotEmpty() }
-                    .map { (view, latest) -> view.toView(latest) }
-                    .map { HomeItem.ViewItem(it) }
+                    .awaitAll()
+                    .filterNotNull()
+            }
 
         _state.emit(_state.value.copy(views = items))
     }
