@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.presentation.film
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -136,7 +137,7 @@ private fun MediaScreenLayout(
             PHONE_LIBRARY_COLUMNS
         }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         FilmSearchBar(
             state = searchState,
             expanded = searchExpanded,
