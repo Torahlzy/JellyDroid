@@ -240,7 +240,8 @@ fun NavigationRoot(
         navigationItems.firstOrNull {
             it.route::class.qualifiedName == currentRoute?.substringBefore('?')
         }
-    val showNavigationBar = currentTab != null && !searchExpanded
+    // 详情页返回搜索结果时要保留搜索状态，只有媒体页的底栏受它影响。
+    val showNavigationBar = currentTab != null && (currentTab != mediaTab || !searchExpanded)
 
     // 列表向上滑时隐藏底栏，反向下滑恢复；切到别的 tab 后重新显示
     var hiddenByScroll by remember { mutableStateOf(false) }

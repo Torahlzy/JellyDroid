@@ -27,7 +27,7 @@
 - 所有 Compose 页面遵循同一模式：`ViewModel` 暴露 `StateFlow<XxxState>` 并提供 `onAction(XxxAction)`，Screen 观察状态并分发动作。详见文末「页面共性约定」。
 - 各页面 Screen 目前均无 KDoc，本文职责由 `@Composable` 参数 + ViewModel 的 State 字段 / 方法归纳得出。
 
-**最后更新：2026-12-08**
+**最后更新：2026-12-11**
 
 ---
 
@@ -498,7 +498,7 @@ else -> WelcomeRoute
 - **挂载位置**：媒体库页内（`MediaScreen.kt`；`searchViewModel = hiltViewModel()` 见 `MediaScreen.kt`）。
 - **ViewModel / State / Action**：`FILM/presentation/search/SearchViewModel.kt`、`FILM/presentation/search/SearchState.kt`、`FILM/presentation/search/SearchAction.kt`。
 - **State 字段**：`items`、`loading`；**Action**：`Search(query)`、`OnItemClick`。
-- **触发方式**：点击媒体库页内的搜索栏展开搜索；展开状态通过 `MediaScreen` 的 `onSearchExpand` 回传至 `PHONE/NavigationRoot.kt` 的 `searchExpanded`，同时隐藏底部导航。
+- **触发方式**：点击媒体库页内的搜索栏展开搜索；展开状态通过 `MediaScreen` 的 `onSearchExpand` 回传至 `PHONE/NavigationRoot.kt` 的 `searchExpanded`，仅在当前位于媒体页时隐藏底部导航。
 
 ---
 
