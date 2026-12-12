@@ -658,14 +658,6 @@ constructor(
                                                     backendPreference =
                                                         appPreferences.externalLibrarySearchEnabled,
                                                 ),
-                                                PreferenceTextInput(
-                                                    nameStringResource =
-                                                        R.string.settings_library_search_packages,
-                                                    descriptionStringRes =
-                                                        R.string.settings_library_search_packages_summary,
-                                                    backendPreference =
-                                                        appPreferences.externalLibrarySearchPackages,
-                                                ),
                                             ),
                                     ),
                                 ),

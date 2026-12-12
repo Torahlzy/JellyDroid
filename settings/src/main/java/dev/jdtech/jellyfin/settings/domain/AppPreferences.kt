@@ -198,7 +198,6 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     val offlineMode = Preference("pref_offline_mode", false)
 
     val externalLibrarySearchEnabled = Preference("pref_external_library_search_enabled", false)
-    val externalLibrarySearchPackages = Preference("pref_external_library_search_packages", "")
 
     // Migrations
     val mpvMigrated = Preference("mpv_migrated", false)

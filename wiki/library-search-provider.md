@@ -5,10 +5,9 @@ Android 应用可以用 `ContentResolver.query()` 查询 Findroid 当前服务�
 ## 用户授权
 
 1. 在 Findroid 选定服务器和账号，保持在线模式。
-2. 打开「设置 → 下载与网络 → 外部媒体库搜索」，在「获准应用包名」填入调用方安装包的完整 `applicationId`。多个包名用逗号分隔。
-3. 打开「允许其他应用搜索媒体库」。开关默认关闭，包名列表默认为空。关闭开关或删除包名即可撤销授权。
+2. 在「设置 → 下载与网络 → 外部媒体库搜索」打开「允许其他应用搜索媒体库」。开关默认关闭。
 
-授权按包名匹配，适用于 Findroid 后续选中的服务器和账号。调用方通过 Android 提供的身份识别，查询参数里无需提交包名或 Jellyfin 凭据。
+开启后，任意包名的应用都可查询，搜索范围随 Findroid 当前选中的服务器和账号切换。查询参数只需提供关键词。关闭开关会停止提供外部搜索结果。
 
 ## 声明 Provider 可见性
 
@@ -54,7 +53,7 @@ Android 应用可以用 `ContentResolver.query()` 查询 Findroid 当前服务�
 | `timeout` | 查询超出 10 秒的处理时限。 |
 | `busy` | Findroid 同时已有两次外部查询正在处理，稍后重试。 |
 
-关闭开关或调用方未获授权时会抛出 `SecurityException`。URI 路径或参数无效时会抛出 `IllegalArgumentException`。取消查询会收到 `OperationCanceledException`。Findroid 未安装、版本不含该功能或 authority 配错时，调用方应将其显示为接口不可用。仅当状态为 `ok` 时才用行数判断有无匹配项。
+关闭开关时会抛出 `SecurityException`。URI 路径或参数无效时会抛出 `IllegalArgumentException`。取消查询会收到 `OperationCanceledException`。Findroid 未安装、版本不含该功能或 authority 配错时，调用方应将其显示为接口不可用。仅当状态为 `ok` 时才用行数判断有无匹配项。
 
 ## Kotlin 调用示例
 

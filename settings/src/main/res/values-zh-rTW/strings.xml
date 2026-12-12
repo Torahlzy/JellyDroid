@@ -47,9 +47,7 @@
     <string name="settings_comments_proxy_summary">中繼資料、字幕擷取和啟用代理的評論共用，不影響 Jellyfin 連線及影片下載。留空表示直接連線。</string>
     <string name="settings_group_library_search">外部媒體庫搜尋</string>
     <string name="settings_library_search_enabled">允許其他應用程式搜尋媒體庫</string>
-    <string name="settings_library_search_enabled_summary">獲准的應用程式可使用目前選取的 Jellyfin 帳號搜尋目前伺服器的媒體庫。</string>
-    <string name="settings_library_search_packages">獲准應用程式套件名稱</string>
-    <string name="settings_library_search_packages_summary">輸入完整的 Android 應用程式套件名稱，例如 com.example.app。多個名稱以逗號分隔。留空時所有應用程式皆無權查詢。</string>
+    <string name="settings_library_search_enabled_summary">任何應用程式都可使用目前選取的 Jellyfin 帳號搜尋目前伺服器的媒體庫。</string>
     <string name="settings_comments_cache_size">快取檔案大小</string>
     <string name="settings_comments_cache_size_summary">評論快取的總大小上限，超出後先刪除最舊的快取。</string>
     <string name="settings_comments_cache_days">快取有效期</string>

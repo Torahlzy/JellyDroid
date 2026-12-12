@@ -60,7 +60,7 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
-        <!-- 查询入口先检查默认关闭的用户开关与 Android 核验的调用方包名，再恢复 Jellyfin 会话。 -->
+        <!-- 查询入口先检查默认关闭的用户开关，再恢复 Jellyfin 会话。 -->
         <provider
             android:name=".integration.search.LibrarySearchProvider"
             android:authorities="${applicationId}.librarysearch"

@@ -26,7 +26,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 供已授权应用查询当前在线媒体库的只读入口。 */
+/** 用户启用外部搜索后，供其他应用查询当前在线媒体库的只读入口。 */
 class LibrarySearchProvider : ContentProvider() {
     @EntryPoint
     @InstallIn(SingletonComponent::class)
@@ -59,15 +59,13 @@ class LibrarySearchProvider : ContentProvider() {
         sortOrder: String?,
         cancellationSignal: CancellationSignal?,
     ): Cursor {
-        // getCallingPackage 由系统核验，必须在发起协程之前读取调用方身份。
-        val caller = callingPackage ?: throw SecurityException("Library search access denied")
         val dependencies =
             EntryPointAccessors.fromApplication(
                 checkNotNull(context),
                 Dependencies::class.java,
             )
         val preferences = dependencies.preferences()
-        requireAuthorized(preferences, caller)
+        requireSearchEnabled(preferences)
 
         require(uri.pathSegments == listOf("v1", "search")) { "Unknown library search URI" }
         require(projection == null && selection == null && selectionArgs == null && sortOrder == null) {
@@ -81,21 +79,17 @@ class LibrarySearchProvider : ContentProvider() {
         try {
             val result = runSearch(dependencies, preferences, keyword, cancellationSignal)
             cancellationSignal?.throwIfCanceled()
-            requireAuthorized(preferences, caller)
+            requireSearchEnabled(preferences)
             return result
         } finally {
             searchSlots.release()
         }
     }
 
-    private fun requireAuthorized(preferences: AppPreferences, caller: String) {
-        val enabled = preferences.getValue(preferences.externalLibrarySearchEnabled)
-        val authorized =
-            enabled &&
-                preferences.getValue(preferences.externalLibrarySearchPackages)
-                    .splitToSequence(',', '，')
-                    .any { it.trim() == caller }
-        if (!authorized) throw SecurityException("Library search access denied")
+    private fun requireSearchEnabled(preferences: AppPreferences) {
+        if (!preferences.getValue(preferences.externalLibrarySearchEnabled)) {
+            throw SecurityException("External library search is disabled")
+        }
     }
 
     private fun runSearch(
