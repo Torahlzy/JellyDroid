@@ -77,6 +77,7 @@ constructor(
         get() = repository === offlineRepository
 
     private var initializationJob: Job? = null
+    private var favoriteSaveJob: Job? = null
 
     private val _uiState =
         MutableStateFlow(
@@ -91,6 +92,9 @@ constructor(
         )
     val uiState = _uiState.asStateFlow()
 
+    private val _favoriteState = MutableStateFlow(FavoriteState())
+    val favoriteState = _favoriteState.asStateFlow()
+
     private val eventsChannel = Channel<PlayerEvents>()
     val eventsChannelFlow = eventsChannel.receiveAsFlow()
 
@@ -101,6 +105,12 @@ constructor(
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
+    )
+
+    data class FavoriteState(
+        val itemId: UUID? = null,
+        val isFavorite: Boolean = false,
+        val isSaving: Boolean = false,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -230,6 +240,7 @@ constructor(
         useLocalData: Boolean = false,
     ) {
         initializationJob?.cancel()
+        _favoriteState.update { FavoriteState(isSaving = it.isSaving) }
         val playbackRepository = if (useLocalData) offlineRepository else defaultRepository
         repository = playbackRepository
         currentPlaybackSession++
@@ -240,6 +251,8 @@ constructor(
         player.addListener(this)
 
         initializationJob = viewModelScope.launch {
+            // 重开时先等上一次收藏落盘，避免新队列读到保存前的状态。
+            favoriteSaveJob?.join()
             val startItem =
                 try {
                     playbackRepository.initialize()
@@ -282,6 +295,8 @@ constructor(
                     playbackPosition
                 }
 
+            // 重开同一个媒体 ID 时，mpv 不一定会发出条目切换回调。
+            setFavoriteItem(startItem)
             player.setMediaItems(mediaItems, 0, startPosition)
             player.prepare()
             player.play()
@@ -561,6 +576,7 @@ constructor(
         pendingSubtitleId = null
         AppLog.d("Playing MediaItem: ${mediaItem?.mediaId}")
         savedStateHandle["mediaItemIndex"] = player.currentMediaItemIndex
+        setFavoriteItem(items.firstOrNull { it.itemId.toString() == mediaItem?.mediaId })
         viewModelScope.launch {
             try {
                 items
@@ -753,6 +769,50 @@ constructor(
             player.currentMediaItem?.mediaId
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
+    private fun setFavoriteItem(item: PlayerItem?) {
+        _favoriteState.update {
+            it.copy(itemId = item?.itemId, isFavorite = item?.isFavorite == true)
+        }
+    }
+
+    fun toggleFavorite() {
+        val state = _favoriteState.value
+        val itemId = state.itemId ?: return
+        if (state.isSaving || currentItemId != itemId) return
+
+        val playbackRepository = repository
+        val playbackInitialization = initializationJob
+        val isFavorite = !state.isFavorite
+        _favoriteState.value = state.copy(isSaving = true)
+        favoriteSaveJob = viewModelScope.launch {
+            try {
+                if (!playbackRepository.setFavorite(itemId, isFavorite)) {
+                    notifyFavoriteUpdateFailed()
+                    return@launch
+                }
+                if (initializationJob !== playbackInitialization) return@launch
+
+                // 切集后仍更新原条目在队列里的状态，切回来时就能显示正确的爱心。
+                val index = items.indexOfFirst { it.itemId == itemId }
+                if (index >= 0) items[index] = items[index].copy(isFavorite = isFavorite)
+                _favoriteState.update {
+                    if (it.itemId == itemId) it.copy(isFavorite = isFavorite) else it
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.e("更新播放条目收藏失败，错误类型：%s", e.javaClass.simpleName)
+                notifyFavoriteUpdateFailed()
+            } finally {
+                _favoriteState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private fun notifyFavoriteUpdateFailed() {
+        viewModelScope.launch { eventsChannel.send(PlayerEvents.FavoriteUpdateFailed) }
+    }
 
     /** 判断条目是否已有横屏封面，截图前用它避免覆盖服务器上的现有封面。 */
     suspend fun hasBackdrop(itemId: UUID): Boolean =
@@ -951,6 +1011,8 @@ constructor(
 
 sealed interface PlayerEvents {
     data object NavigateBack : PlayerEvents
+
+    data object FavoriteUpdateFailed : PlayerEvents
 
     data class IsPlayingChanged(val isPlaying: Boolean) : PlayerEvents
 }

@@ -45,4 +45,5 @@
     <string name="subtitle_adjust_drag_handle">拖动调整字幕位置</string>
     <string name="subtitle_adjust_mpv_warning">当前为 mpv 播放器：内嵌样式（ASS）字幕的字号与颜色调整可能不生效</string>
     <string name="subtitle_adjust_exo_negative_unsupported">ExoPlayer 暂不支持字幕提前，负偏移不生效</string>
+    <string name="player_favorite_update_failed">更新「我喜欢」失败</string>
 </resources>

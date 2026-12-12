@@ -47,9 +47,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BaseItemPerson
@@ -145,6 +148,9 @@ class JellyfinRepositoryImpl(
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
 ) : JellyfinRepository {
+
+    private val _favoriteChanges = MutableSharedFlow<JellyfinRepository.FavoriteChange>()
+    override val favoriteChanges = _favoriteChanges.asSharedFlow()
 
     override suspend fun initialize() {
         jellyfinApi.initialize(database, appPreferences)
@@ -510,7 +516,7 @@ class JellyfinRepositoryImpl(
                 .mapNotNull { it.toFindroidItem(this@JellyfinRepositoryImpl, database) }
         }
 
-    override suspend fun getSearchItems(query: String): List<FindroidItem> =
+    override suspend fun getSearchItems(query: String, limit: Int?): List<FindroidItem> =
         withContext(Dispatchers.IO) {
             // 原查询搜不到时依次用归一化变体重试（去分隔符、补连字符），
             // 让「mida 242」「mida242」也能命中「MIDA-242」这类番号标题
@@ -522,6 +528,7 @@ class JellyfinRepositoryImpl(
                             searchTerm = variant,
                             includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
                             recursive = true,
+                            limit = limit,
                         )
                         .content
                         .items
@@ -817,27 +824,38 @@ class JellyfinRepositoryImpl(
         }
     }
 
-    override suspend fun markAsFavorite(itemId: UUID) {
+    override suspend fun setFavorite(itemId: UUID, isFavorite: Boolean): Boolean =
         withContext(Dispatchers.IO) {
-            database.setFavorite(jellyfinApi.userId!!, itemId, true)
-            try {
-                jellyfinApi.userLibraryApi.markFavoriteItem(itemId)
-            } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            val userId = getUserId()
+            val serverId = jellyfinApi.currentServer?.server?.id
+            val isSavedOnline =
+                try {
+                    if (isFavorite) {
+                        jellyfinApi.userLibraryApi.markFavoriteItem(itemId)
+                    } else {
+                        jellyfinApi.userLibraryApi.unmarkFavoriteItem(itemId)
+                    }
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.w("服务端收藏写入失败，错误类型：%s", e.javaClass.simpleName)
+                    if (e is InvalidStatusException && e.status in 400..499 &&
+                        e.status != 408 && e.status != 429
+                    ) return@withContext false
+                    false
+                }
+            if (isSavedOnline) {
+                database.setFavorite(userId, itemId, isFavorite)
+            } else {
+                // 后台同步只处理当前服务器在本地媒体库中的电影和分集。
+                if (serverId == null || database.queueFavorite(userId, itemId, isFavorite, serverId) == 0) {
+                    return@withContext false
+                }
             }
+            _favoriteChanges.emit(JellyfinRepository.FavoriteChange(itemId, isFavorite))
+            true
         }
-    }
-
-    override suspend fun unmarkAsFavorite(itemId: UUID) {
-        withContext(Dispatchers.IO) {
-            database.setFavorite(jellyfinApi.userId!!, itemId, false)
-            try {
-                jellyfinApi.userLibraryApi.unmarkFavoriteItem(itemId)
-            } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
-            }
-        }
-    }
 
     override suspend fun markAsPlayed(itemId: UUID) {
         withContext(Dispatchers.IO) {

@@ -32,6 +32,20 @@ constructor(
 
     lateinit var episodeId: UUID
 
+    init {
+        viewModelScope.launch {
+            repository.favoriteChanges.collect { change ->
+                val currentState = _state.value
+                val episode = currentState.episode
+                if (episode?.id == change.itemId) {
+                    _state.emit(
+                        currentState.copy(episode = episode.copy(favorite = change.isFavorite))
+                    )
+                }
+            }
+        }
+    }
+
     fun loadEpisode(episodeId: UUID) {
         this.episodeId = episodeId
         viewModelScope.launch {

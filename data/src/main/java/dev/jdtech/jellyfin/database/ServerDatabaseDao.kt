@@ -148,6 +148,23 @@ interface ServerDatabaseDao {
     @Query("UPDATE userdata SET favorite = :favorite WHERE userId = :userId AND itemId = :itemId")
     suspend fun setFavorite(userId: UUID, itemId: UUID, favorite: Boolean)
 
+    @Query(
+        """
+        UPDATE userdata SET favorite = :favorite, toBeSynced = 1
+        WHERE userId = :userId AND itemId = :itemId AND (
+            :serverId IS NULL
+            OR EXISTS (SELECT 1 FROM movies WHERE id = :itemId AND serverId = :serverId)
+            OR EXISTS (SELECT 1 FROM episodes WHERE id = :itemId AND serverId = :serverId)
+        )
+        """
+    )
+    suspend fun queueFavorite(
+        userId: UUID,
+        itemId: UUID,
+        favorite: Boolean,
+        serverId: String? = null,
+    ): Int
+
     @Query("SELECT * FROM movies ORDER BY name ASC") suspend fun getMovies(): List<FindroidMovieDto>
 
     @Query("SELECT * FROM movies WHERE serverId = :serverId ORDER BY name ASC")

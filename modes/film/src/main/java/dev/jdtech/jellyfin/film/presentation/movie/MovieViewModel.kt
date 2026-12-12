@@ -114,6 +114,15 @@ constructor(
      */
     init {
         viewModelScope.launch {
+            repository.favoriteChanges.collect { change ->
+                val currentState = _state.value
+                val movie = currentState.movie
+                if (movie?.id == change.itemId) {
+                    _state.emit(currentState.copy(movie = movie.copy(favorite = change.isFavorite)))
+                }
+            }
+        }
+        viewModelScope.launch {
             subtitleController.state.collect { subtitle ->
                 _state.emit(_state.value.copy(subtitleDownload = subtitle))
             }

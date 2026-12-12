@@ -28,6 +28,11 @@
     <string name="settings_comments_use_proxy_summary">Same proxy as the nfo scraping proxy. Turn off to request directly.</string>
     <string name="settings_comments_proxy">Local proxy</string>
     <string name="settings_comments_proxy_summary">Shared by metadata, subtitle scraping, and proxied comments. Does not affect Jellyfin connections or video downloads. Leave empty to connect directly.</string>
+    <string name="settings_group_library_search">External library search</string>
+    <string name="settings_library_search_enabled">Allow library search from other apps</string>
+    <string name="settings_library_search_enabled_summary">Authorized apps can search the active Jellyfin library using your currently selected account.</string>
+    <string name="settings_library_search_packages">Authorized app packages</string>
+    <string name="settings_library_search_packages_summary">Enter exact Android package names, for example com.example.app. Separate multiple names with commas. An empty list grants access to no apps.</string>
     <string name="settings_comments_cache_size">Comment cache size</string>
     <string name="settings_comments_cache_size_summary">Total size limit of the comment cache, oldest entries are removed first.</string>
     <string name="settings_comments_cache_days">Comment cache lifetime</string>

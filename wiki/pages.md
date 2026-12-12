@@ -27,7 +27,7 @@
 - 所有 Compose 页面遵循同一模式：`ViewModel` 暴露 `StateFlow<XxxState>` 并提供 `onAction(XxxAction)`，Screen 观察状态并分发动作。详见文末「页面共性约定」。
 - 各页面 Screen 目前均无 KDoc，本文职责由 `@Composable` 参数 + ViewModel 的 State 字段 / 方法归纳得出。
 
-**最后更新：2026-12-11**
+**最后更新：2026-12-12**
 
 ---
 
@@ -220,6 +220,8 @@ else -> WelcomeRoute
 
 ### MovieScreen — 电影详情
 
+- 详情 ViewModel 订阅当前仓库保存成功的收藏变更。从播放器返回时，爱心会反映对本片的收藏操作。
+
 - **职责**：加载影片元数据 / 视频信息 / 演员，演员长按菜单支持获取头像与复制完整演员名，提供播放、预告、标记已看、收藏、下载、跳转演员、点击类型 / 标签跳到对应筛选结果页，以及「更多」菜单（编辑封面 / 编辑 nfo / 下载字幕 / 删除全部 / 抓取网址），下载字幕弹窗可把已下好的候选带进播放器做同屏对照（带上上次播放的来源下标，避免在另一个版本上开面板），并处理离线模式（离线时类型 / 标签不可点，也不显示「更多」菜单）。信息行的类型 / 标签取值由 `PHONE/presentation/film/components/InfoText.kt` 渲染，点击经 `MovieAction.NavigateToGenre` / `NavigateToTag` → `PHONE/NavigationRoot.kt` 的 `navigateToMetadataFacet` 跳转 `ItemFilterRoute`。
 - **加载错误**：加载失败停止等待动画，使用 `PHONE/presentation/film/components/DetailLoadError.kt` 显示错误详情和重试入口；重试调用本页原有 load 方法，已有内容继续保留，返回操作可用。
 - **路由**：`MovieRoute(movieId, heroKey?, useLocalData = false)`，定义并注册于 `PHONE/NavigationRoot.kt`；`heroKey` 记录点击来源，普通列表为空时使用默认卡片 key；下载入口携带 `useLocalData = true` 读取本地详情与播放源。
@@ -269,6 +271,8 @@ else -> WelcomeRoute
 - **入口**：点击 `FindroidSeason` 条目（`PHONE/NavigationRoot.kt`）；分集页的 `navigateToSeason`（`PHONE/NavigationRoot.kt`）。
 
 ### EpisodeScreen — 分集详情
+
+- 详情 ViewModel 订阅当前仓库保存成功的收藏变更。从播放器返回时，爱心会反映对本集的收藏操作。
 
 - **职责**：加载分集元数据 / 视频信息 / 演员，提供播放、标记已看、收藏、下载、跳转演员与所属季。
 - **加载错误**：加载失败停止等待动画，使用 `PHONE/presentation/film/components/DetailLoadError.kt` 显示错误详情和重试入口；重试调用本页原有 load 方法，已有内容继续保留，返回操作可用。
@@ -340,6 +344,8 @@ else -> WelcomeRoute
 ## 设置页面（settings）
 
 ### SettingsScreen — 设置主页
+
+- **外部媒体库搜索**：「下载与网络 → 外部媒体库搜索」提供总开关和获准应用包名列表，默认关闭。获准应用经 `PHONE/integration/search/LibrarySearchProvider.kt` 使用当前登录账号搜索在线媒体库。接口契约和调用示例见 [媒体库搜索接口 v1](library-search-provider.md)。
 
 - **职责**：按 `indexes` 展示分组偏好并处理嵌套导航。首页七个入口按「语言」「用户与服务器」「播放器」「下载与网络」「缓存」「界面」「关于」排列，语言置顶便于首次使用切换。界面页可选跟随系统 / 浅色 / 深色，配色统一使用 Material 3 默认的浅色或深色色板。下载与网络页管理下载约束、连接超时、「评论」组（开启外网评论、评论使用代理、站点账号登录）、独立的「抓取网址」卡片与独立的「代理」组（本地代理设置；代理是 nfo / 封面 / 头像 / 字幕 / 评论共用的全局设置，不受评论开关禁用），缓存进入专属页面。「抓取网址」入口只作配置入口、不显示网址，说明为「配置抓取图片、nfo、字幕的站点。」；点开后与详情页「更多」菜单共用 `PHONE/presentation/components/ScraperUrlsDialog.kt`，弹窗回填各站点实际生效地址（运行时配置优先，未配置回退打包配置，见 `SETTINGS/domain/ScrapeSiteUrlsProvider.kt` 与 `CORE/scraper/ScraperUrlProviderImpl.kt`），保存走 `SettingsAction.SaveScrapeUrls`；防呆只针对用户本次改动，不误报回填的打包地址。「本地代理设置」弹窗带「测试」按钮（见电影详情页一节）。动作型偏好只有声明了空态文案的账号行才显示「未登录」。文本输入组件位于 `PHONE/presentation/settings/components/`；站点账号登录改由 `PHONE/presentation/settings/components/JavDbAccountDialog.kt` 承载——登录只在站点网页里完成，弹窗仅提供「在网页里登录」入口（跳 `JavDbUnblockRoute(requireLogin = true)`，见「JavDB 过盾页面」）与已登录时的退出登录，不再有账号密码与图形验证码输入。播放器固定记忆手动调节的亮度，不再提供独立开关。
 - **路由**：`SettingsRoute(indexes: IntArray)`，定义并注册于 `PHONE/NavigationRoot.kt`。
@@ -455,6 +461,7 @@ else -> WelcomeRoute
 ### PlayerActivity — 视频播放
 
 - **职责**：视频播放界面（传统 View + Media3 `PlayerView` / ExoPlayer），展示标题、章节，提供跳过片头 / 片尾、PiP、手势，以及右上角菜单（字幕 / 字幕设置 / 下载字幕 / 播放速度 / 音轨 / 截取当前画面设为横屏封面）。字幕外观（字号 / 颜色 / 位置 / 偏移）的加载与应用委托给 `PHONE/presentation/player/subtitle/SubtitleAdjustManager.kt`，字幕搜索 / 上传与多字幕同屏对照分别见「字幕下载」与「字幕对照模式」。
+- **播放头部**：`app/phone/src/main/res/layout/exo_main_controls.xml` 在按钮下方显示标题，自动换行至两行，超出时省略。菜单旁的爱心可收藏或取消收藏当前电影或分集。播放器在装载初始条目和切集时读取收藏状态。`PlayerViewModel.toggleFavorite()` 使用当前播放的数据来源保存，服务端写入成功或本地变更进入同步队列后更新爱心，保存失败时保留原状态并提示。
 - **路由**：**无 NavHost 路由**，为独立 `Activity`（`class PlayerActivity : BasePlayerActivity()`）；Intent extra `useLocalData` 沿用下载详情的本地数据来源，播放器初次创建、系统恢复和 `onNewIntent` 都据此选择仓库；本地播放时隐藏服务器封面修改与字幕上传入口，跳过字幕关键词联网查询。Intent extra `openSubtitleCompare` 表示开播后直接打开字幕对照面板（详情页「播放视频时对比」使用，读一次即清除；同一影片且数据来源相同时只开面板、不重开视频，否则进度会被重置）。
 - **Screen**：`PHONE/PlayerActivity.kt`；其中 `override val viewModel: PlayerViewModel by viewModels()`。菜单里的「截取当前画面设为横屏封面」由 `PlayerActivity.captureBackdrop()` 先经 `PlayerViewModel.hasBackdrop()` 确认服务器上没有 `BACKDROP`，再截帧上传（离线模式下不显示该菜单项，同样不显示「下载字幕」）；截帧工具为 `PHONE/utils/VideoFrameCapture.kt`（`SurfaceView.captureFrameAsJpeg()`，主线程 PixelCopy + 后台按视频显示比例裁黑边和 JPEG 压缩，复制前限制位图尺寸；检查与截帧前后校验条目和播放会话，切集即放弃上传）。
 - **ViewModel**：`PLAYER/presentation/PlayerViewModel.kt`。

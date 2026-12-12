@@ -646,6 +646,28 @@ constructor(
                                                 ),
                                             )
                                     ),
+                                    PreferenceGroup(
+                                        nameStringResource = R.string.settings_group_library_search,
+                                        preferences =
+                                            listOf(
+                                                PreferenceSwitch(
+                                                    nameStringResource =
+                                                        R.string.settings_library_search_enabled,
+                                                    descriptionStringRes =
+                                                        R.string.settings_library_search_enabled_summary,
+                                                    backendPreference =
+                                                        appPreferences.externalLibrarySearchEnabled,
+                                                ),
+                                                PreferenceTextInput(
+                                                    nameStringResource =
+                                                        R.string.settings_library_search_packages,
+                                                    descriptionStringRes =
+                                                        R.string.settings_library_search_packages_summary,
+                                                    backendPreference =
+                                                        appPreferences.externalLibrarySearchPackages,
+                                                ),
+                                            ),
+                                    ),
                                 ),
                         )
                     )
@@ -908,7 +930,6 @@ constructor(
                             action.preference.value,
                         )
                     is PreferenceTextInput ->
-                        // 代理留空表示直连，因此保存时只去空白，不校验格式
                         appPreferences.setValue(
                             action.preference.backendPreference,
                             action.preference.value.trim(),

@@ -30,6 +30,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -153,7 +155,7 @@ class JellyfinRepositoryOfflineImpl(
     override suspend fun getFavoriteItems(sortBy: SortBy, sortOrder: SortOrder): List<FindroidItem> =
         emptyList()
 
-    override suspend fun getSearchItems(query: String): List<FindroidItem> {
+    override suspend fun getSearchItems(query: String, limit: Int?): List<FindroidItem> {
         return withContext(Dispatchers.IO) {
             // 分隔符与字母数字边界替换成 % 通配，见 toOfflineLikePattern，
             // 使「mida242」也能命中「mida-242」这类带连字符的标题
@@ -170,7 +172,8 @@ class JellyfinRepositoryOfflineImpl(
                 database
                     .searchEpisodes(appPreferences.getValue(appPreferences.currentServer)!!, pattern)
                     .map { it.toFindroidEpisode(database, jellyfinApi.userId!!) }
-            movies + shows + episodes
+            val items = movies + shows + episodes
+            limit?.let { items.take(it) } ?: items
         }
     }
 
@@ -310,19 +313,15 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
-    override suspend fun markAsFavorite(itemId: UUID) {
-        withContext(Dispatchers.IO) {
-            database.setFavorite(jellyfinApi.userId!!, itemId, true)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
-        }
-    }
+    private val _favoriteChanges = MutableSharedFlow<JellyfinRepository.FavoriteChange>()
+    override val favoriteChanges = _favoriteChanges.asSharedFlow()
 
-    override suspend fun unmarkAsFavorite(itemId: UUID) {
+    override suspend fun setFavorite(itemId: UUID, isFavorite: Boolean): Boolean =
         withContext(Dispatchers.IO) {
-            database.setFavorite(jellyfinApi.userId!!, itemId, false)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            if (database.queueFavorite(getUserId(), itemId, isFavorite) == 0) return@withContext false
+            _favoriteChanges.emit(JellyfinRepository.FavoriteChange(itemId, isFavorite))
+            true
         }
-    }
 
     override suspend fun markAsPlayed(itemId: UUID) {
         withContext(Dispatchers.IO) {

@@ -26,6 +26,10 @@ import org.jellyfin.sdk.model.api.PublicSystemInfo
 import org.jellyfin.sdk.model.api.UserConfiguration
 
 interface JellyfinRepository {
+    data class FavoriteChange(val itemId: UUID, val isFavorite: Boolean)
+
+    val favoriteChanges: Flow<FavoriteChange>
+
     /** 恢复持久化连接后才能使用在线或离线数据。 */
     suspend fun initialize()
 
@@ -117,7 +121,7 @@ interface JellyfinRepository {
     /** 收藏条目（电影 / 剧集 / 单集），排序由服务端完成，与媒体库列表共用同一套排序偏好。 */
     suspend fun getFavoriteItems(sortBy: SortBy, sortOrder: SortOrder): List<FindroidItem>
 
-    suspend fun getSearchItems(query: String): List<FindroidItem>
+    suspend fun getSearchItems(query: String, limit: Int? = null): List<FindroidItem>
 
     suspend fun getSuggestions(): List<FindroidItem>
 
@@ -158,9 +162,16 @@ interface JellyfinRepository {
 
     suspend fun postPlaybackProgress(itemId: UUID, positionTicks: Long, isPaused: Boolean)
 
-    suspend fun markAsFavorite(itemId: UUID)
+    /** 返回收藏是否已写入当前数据源或已进入离线同步队列。 */
+    suspend fun setFavorite(itemId: UUID, isFavorite: Boolean): Boolean
 
-    suspend fun unmarkAsFavorite(itemId: UUID)
+    suspend fun markAsFavorite(itemId: UUID) {
+        setFavorite(itemId, true)
+    }
+
+    suspend fun unmarkAsFavorite(itemId: UUID) {
+        setFavorite(itemId, false)
+    }
 
     suspend fun markAsPlayed(itemId: UUID)
 

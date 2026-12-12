@@ -258,6 +258,7 @@ class PlaylistManager @Inject internal constructor(private var repository: Jelly
             externalSubtitles = externalSubtitles,
             chapters = chapters.toPlayerChapters(),
             trickplayInfo = trickplayInfo,
+            isFavorite = favorite,
         )
     }
 

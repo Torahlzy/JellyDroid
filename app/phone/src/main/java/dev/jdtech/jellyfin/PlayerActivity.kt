@@ -35,6 +35,7 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.subtitle.SubtitleCompareCache
 import dev.jdtech.jellyfin.core.subtitle.SubtitleDownloadController
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
@@ -222,6 +223,8 @@ class PlayerActivity : BasePlayerActivity(), PlayerMenuDialogFragment.Host {
 
         val videoNameTextView = binding.playerView.findViewById<TextView>(R.id.video_name)
 
+        val favoriteButton = binding.playerView.findViewById<ImageButton>(R.id.btn_favorite)
+        favoriteButton.setOnClickListener { viewModel.toggleFavorite() }
         val menuButton = binding.playerView.findViewById<ImageButton>(R.id.btn_menu)
         skipSegmentButton = binding.playerView.findViewById(R.id.btn_skip_segment)
         val pipButton = binding.playerView.findViewById<ImageButton>(R.id.btn_pip)
@@ -300,6 +303,19 @@ class PlayerActivity : BasePlayerActivity(), PlayerMenuDialogFragment.Host {
                 }
 
                 launch {
+                    viewModel.favoriteState.collect { state ->
+                        favoriteButton.isEnabled = state.itemId != null && !state.isSaving
+                        favoriteButton.imageAlpha = if (favoriteButton.isEnabled) 255 else 128
+                        val icon = if (state.isFavorite) CoreR.drawable.ic_heart_filled else CoreR.drawable.ic_heart
+                        val description =
+                            if (state.isFavorite) CoreR.string.remove_from_favorites
+                            else CoreR.string.add_to_favorites
+                        favoriteButton.setImageResource(icon)
+                        favoriteButton.contentDescription = getString(description)
+                    }
+                }
+
+                launch {
                     // 字幕调节模式覆盖层的显示 / 隐藏
                     subtitleAdjustManager.state.collect { state ->
                         binding.subtitleAdjustOverlay.isVisible = state.isAdjustMode
@@ -324,6 +340,13 @@ class PlayerActivity : BasePlayerActivity(), PlayerMenuDialogFragment.Host {
                     viewModel.eventsChannelFlow.collect { event ->
                         when (event) {
                             is PlayerEvents.NavigateBack -> finishPlayback()
+                            PlayerEvents.FavoriteUpdateFailed -> {
+                                Toast.makeText(
+                                    this@PlayerActivity,
+                                    PlayerR.string.player_favorite_update_failed,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                             is PlayerEvents.IsPlayingChanged -> {
                                 if (event.isPlaying) {
                                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

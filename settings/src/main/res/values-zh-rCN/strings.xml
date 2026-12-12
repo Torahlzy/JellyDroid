@@ -53,6 +53,11 @@
     <string name="settings_comments_use_proxy_summary">与编辑 nfo 抓取使用的代理相同，关闭后直连。</string>
     <string name="settings_comments_proxy">本地代理设置</string>
     <string name="settings_comments_proxy_summary">元数据、字幕抓取和启用代理的评论共用，不影响 Jellyfin 连接及视频下载。留空表示直连。</string>
+    <string name="settings_group_library_search">外部媒体库搜索</string>
+    <string name="settings_library_search_enabled">允许其他应用搜索媒体库</string>
+    <string name="settings_library_search_enabled_summary">获准的应用可使用当前选中的 Jellyfin 账号搜索当前服务器的媒体库。</string>
+    <string name="settings_library_search_packages">获准应用包名</string>
+    <string name="settings_library_search_packages_summary">填写完整的 Android 应用包名，例如 com.example.app。多个包名用逗号分隔。留空时所有应用均无权查询。</string>
     <string name="settings_comments_cache_size">缓存文件大小</string>
     <string name="settings_comments_cache_size_summary">评论缓存的总大小上限，超出后先删除最旧的缓存。</string>
     <string name="settings_comments_cache_days">缓存有效期</string>
